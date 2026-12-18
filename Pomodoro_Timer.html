@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seamless Pomodoro</title>
+    <style>
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #333333;
+            --accent-color: #ff4757;
+            --reset-color: #7f8c8d;
+            --btn-text: #ffffff;
+        }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.3s ease, color 0.3s ease;
+            overflow: hidden;
+        }
+
+        /* Settings Button */
+        #settings-btn {
+            position: absolute; top: 20px; right: 20px;
+            background: none; border: none; font-size: 28px;
+            cursor: pointer; color: var(--text-color);
+            padding: 10px; z-index: 10;
+        }
+
+        /* Main Interface (No box/container) */
+        .interface {
+            text-align: center;
+            width: 350px;
+        }
+
+        #mode-selector {
+            background: var(--bg-color);
+            color: var(--text-color);
+            border: 1px solid var(--text-color);
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 10px;
+            font-family: inherit;
+        }
+
+        #status-text {
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        #timer-display {
+            font-size: 6rem;
+            font-weight: bold;
+            margin: 10px 0;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .controls button {
+            padding: 12px 25px;
+            font-size: 1rem;
+            margin: 5px;
+            cursor: pointer;
+            border: none;
+            border-radius: 12px;
+            color: var(--btn-text);
+            font-weight: bold;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        .controls button:active { transform: scale(0.95); }
+        .controls button:hover { opacity: 0.8; }
+
+        /* --- MODAL STYLES --- */
+        .modal-overlay {
+            display: none; position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 99;
+        }
+
+        #settings-modal {
+            display: none; position: fixed;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: white; padding: 25px; border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            z-index: 100; color: #333; width: 380px;
+            max-height: 85vh; overflow-y: auto;
+        }
+
+        .settings-group {
+            display: flex; justify-content: space-between;
+            align-items: center; margin-bottom: 10px; font-size: 0.9rem;
+        }
+
+        .settings-group input { 
+            width: 100px; padding: 5px; 
+            border: 1px solid #ccc; border-radius: 4px; 
+        }
+
+        .presets-section {
+            margin-top: 15px; padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+
+        .preset-item {
+            display: flex; justify-content: space-between;
+            background: #f8f9fa; padding: 8px 10px;
+            margin: 5px 0; border-radius: 5px; font-size: 0.85rem;
+        }
+
+        .preset-item button {
+            background: none; border: none; color: #3498db;
+            cursor: pointer; font-weight: bold;
+        }
+
+        .save-preset-box {
+            display: flex; gap: 5px; margin-top: 10px;
+        }
+
+        .save-preset-box input { flex-grow: 1; }
+        .save-preset-box button { 
+            padding: 5px 10px; background: #2ecc71; 
+            color: white; border: none; border-radius: 4px; cursor: pointer; 
+        }
+
+        .close-btn {
+            width: 100%; padding: 10px; margin-top: 20px;
+            background: #2ecc71; color: white; border: none;
+            border-radius: 8px; cursor: pointer; font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <button id="settings-btn">⚙</button>
+
+    <div class="interface">
+        <select id="mode-selector">
+            <option value="work">Work</option>
+            <option value="short">Short Break</option>
+            <option value="long">Long Break</option>
+        </select>
+        <div id="status-text">Focus</div>
+        <div id="timer-display">25:00</div>
+        <div class="controls">
+            <button id="start-pause">Start</button>
+            <button id="reset">Reset</button>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay" id="overlay"></div>
+    <div id="settings-modal">
+        <h3 style="margin:0 0 15px 0;">Settings</h3>
+        
+        <div class="settings-group"><label>Page BG Hex</label><input type="text" id="bg-input"></div>
+        <div class="settings-group"><label>Text Color Hex</label><input type="text" id="text-input"></div>
+        <div class="settings-group"><label>Start Btn Hex</label><input type="text" id="start-btn-color-input"></div>
+        <div class="settings-group"><label>Reset Btn Hex</label><input type="text" id="reset-btn-color-input"></div>
+        <div class="settings-group"><label>Btn Text Hex</label><input type="text" id="btn-text-input"></div>
+        
+        <hr>
+        <div style="font-weight:bold; font-size: 0.8rem; color: #888; margin-bottom:5px;">TIME (MINUTES)</div>
+        <div class="settings-group"><label>Work</label><input type="number" id="work-input"></div>
+        <div class="settings-group"><label>Short Break</label><input type="number" id="short-input"></div>
+        <div class="settings-group"><label>Long Break</label><input type="number" id="long-input"></div>
+
+        <div class="presets-section">
+            <div style="font-weight:bold; font-size: 0.8rem; color: #888;">THEME PRESETS</div>
+            <div class="save-preset-box">
+                <input type="text" id="preset-name" placeholder="Theme name...">
+                <button id="save-preset-btn">Save</button>
+            </div>
+            <div id="presets-list"></div>
+        </div>
+
+        <button class="close-btn" id="save-settings">Apply & Close</button>
+    </div>
+
+    <script>
+        // --- APP STATE ---
+        let state = {
+            timeLeft: 25 * 60,
+            isRunning: false,
+            timerId: null,
+            config: {
+                bg: '#ffffff',
+                text: '#333333',
+                startBtn: '#ff4757',
+                resetBtn: '#7f8c8d',
+                btnText: '#ffffff',
+                work: 25,
+                short: 5,
+                long: 15
+            },
+            presets: {}
+        };
+
+        // --- DOM ELEMENTS ---
+        const dom = {
+            display: document.getElementById('timer-display'),
+            startBtn: document.getElementById('start-pause'),
+            resetBtn: document.getElementById('reset'),
+            modeSel: document.getElementById('mode-selector'),
+            status: document.getElementById('status-text'),
+            bgInp: document.getElementById('bg-input'),
+            textInp: document.getElementById('text-input'),
+            startColInp: document.getElementById('start-btn-color-input'),
+            resetColInp: document.getElementById('reset-btn-color-input'),
+            btnTextInp: document.getElementById('btn-text-input'),
+            workInp: document.getElementById('work-input'),
+            shortInp: document.getElementById('short-input'),
+            longInp: document.getElementById('long-input'),
+            presetName: document.getElementById('preset-name'),
+            presetsList: document.getElementById('presets-list'),
+            settingsBtn: document.getElementById('settings-btn'),
+            modal: document.getElementById('settings-modal'),
+            overlay: document.getElementById('overlay'),
+            saveBtn: document.getElementById('save-settings'),
+            savePresetBtn: document.getElementById('save-preset-btn')
+        };
+
+        // --- CORE TIMER LOGIC ---
+        function updateDisplay() {
+            const m = Math.floor(state.timeLeft / 60);
+            const s = state.timeLeft % 60;
+            const timeStr = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            dom.display.textContent = timeStr;
+            document.title = `${timeStr} - Pomodoro`;
+        }
+
+        function toggleTimer() {
+            if (state.isRunning) {
+                clearInterval(state.timerId);
+                dom.startBtn.textContent = 'Start';
+            } else {
+                state.timerId = setInterval(() => {
+                    state.timeLeft--;
+                    updateDisplay();
+                    if (state.timeLeft <= 0) {
+                        clearInterval(state.timerId);
+                        alert("Time's up!");
+                        resetTimer();
+                    }
+                }, 1000);
+                dom.startBtn.textContent = 'Pause';
+            }
+            state.isRunning = !state.isRunning;
+        }
+
+        function resetTimer() {
+            clearInterval(state.timerId);
+            state.isRunning = false;
+            dom.startBtn.textContent = 'Start';
+            const mode = dom.modeSel.value;
+            state.timeLeft = state.config[mode] * 60;
+            updateDisplay();
+        }
+
+        // --- SETTINGS & PRESETS ---
+        function applyVisuals() {
+            // Root variables
+            document.documentElement.style.setProperty('--bg-color', state.config.bg);
+            document.documentElement.style.setProperty('--text-color', state.config.text);
+            document.documentElement.style.setProperty('--accent-color', state.config.startBtn);
+            document.documentElement.style.setProperty('--reset-color', state.config.resetBtn);
+            document.documentElement.style.setProperty('--btn-text', state.config.btnText);
+        }
+
+        function saveConfig() {
+            state.config = {
+                bg: dom.bgInp.value || '#ffffff',
+                text: dom.textInp.value || '#333333',
+                startBtn: dom.startColInp.value || '#ff4757',
+                resetBtn: dom.resetColInp.value || '#7f8c8d',
+                btnText: dom.btnTextInp.value || '#ffffff',
+                work: parseInt(dom.workInp.value) || 25,
+                short: parseInt(dom.shortInp.value) || 5,
+                long: parseInt(dom.longInp.value) || 15
+            };
+            localStorage.setItem('pomo_config_v2', JSON.stringify(state.config));
+            applyVisuals();
+        }
+
+        function savePreset() {
+            const name = dom.presetName.value.trim();
+            if (!name) return alert("Enter a name for the theme");
+            
+            state.presets[name] = {
+                bg: state.config.bg,
+                text: state.config.text,
+                startBtn: state.config.startBtn,
+                resetBtn: state.config.resetBtn,
+                btnText: state.config.btnText
+            };
+            
+            localStorage.setItem('pomo_presets_v2', JSON.stringify(state.presets));
+            renderPresets();
+            dom.presetName.value = '';
+        }
+
+        function renderPresets() {
+            dom.presetsList.innerHTML = '';
+            Object.keys(state.presets).forEach(name => {
+                const div = document.createElement('div');
+                div.className = 'preset-item';
+                div.innerHTML = `
+                    <span>${name}</span>
+                    <div>
+                        <button onclick="applyPreset('${name}')">Apply</button>
+                        <button onclick="deletePreset('${name}')" style="color:red">X</button>
+                    </div>
+                `;
+                dom.presetsList.appendChild(div);
+            });
+        }
+
+        window.applyPreset = (name) => {
+            const p = state.presets[name];
+            state.config.bg = p.bg;
+            state.config.text = p.text;
+            state.config.startBtn = p.startBtn;
+            state.config.resetBtn = p.resetBtn;
+            state.config.btnText = p.btnText;
+            
+            // Sync inputs
+            dom.bgInp.value = p.bg;
+            dom.textInp.value = p.text;
+            dom.startColInp.value = p.startBtn;
+            dom.resetColInp.value = p.resetBtn;
+            dom.btnTextInp.value = p.btnText;
+            
+            applyVisuals();
+        };
+
+        window.deletePreset = (name) => {
+            delete state.presets[name];
+            localStorage.setItem('pomo_presets_v2', JSON.stringify(state.presets));
+            renderPresets();
+        };
+
+        // --- INITIALIZATION ---
+        function init() {
+            const savedConfig = localStorage.getItem('pomo_config_v2');
+            const savedPresets = localStorage.getItem('pomo_presets_v2');
+            
+            if (savedConfig) state.config = JSON.parse(savedConfig);
+            if (savedPresets) state.presets = JSON.parse(savedPresets);
+
+            // Sync UI inputs with loaded config
+            dom.bgInp.value = state.config.bg;
+            dom.textInp.value = state.config.text;
+            dom.startColInp.value = state.config.startBtn;
+            dom.resetColInp.value = state.config.resetBtn;
+            dom.btnTextInp.value = state.config.btnText;
+            dom.workInp.value = state.config.work;
+            dom.shortInp.value = state.config.short;
+            dom.longInp.value = state.config.long;
+
+            applyVisuals();
+            renderPresets();
+            resetTimer();
+        }
+
+        // --- EVENT LISTENERS ---
+        dom.startBtn.addEventListener('click', toggleTimer);
+        dom.resetBtn.addEventListener('click', resetTimer);
+        
+        dom.modeSel.addEventListener('change', () => {
+            resetTimer();
+            dom.status.textContent = dom.modeSel.options[dom.modeSel.selectedIndex].text;
+        });
+
+        dom.settingsBtn.addEventListener('click', () => {
+            dom.modal.style.display = 'block';
+            dom.overlay.style.display = 'block';
+        });
+
+        dom.overlay.addEventListener('click', () => {
+            dom.modal.style.display = 'none';
+            dom.overlay.style.display = 'none';
+        });
+
+        dom.saveBtn.addEventListener('click', () => {
+            saveConfig();
+            dom.modal.style.display = 'none';
+            dom.overlay.style.display = 'none';
+        });
+
+        dom.savePresetBtn.addEventListener('click', savePreset);
+
+        init();
+    </script>
+</body>
+</html>
